@@ -179,3 +179,47 @@ extension MCPViewModel {
                      budgetStore: store, bannerDuration: bannerDuration)
     }
 }
+
+// MARK: - Inbox fakes
+
+/// Records resolutions instead of answering HTTP requests.
+actor FakeBridge: HookBridging {
+    private(set) var resolutions: [UUID: HookDecision] = [:]
+    private(set) var flushed = false
+    private var handler: (@Sendable (BridgeEvent) async -> Void)?
+    var port: UInt16 = 47821
+
+    func setEventHandler(_ handler: @escaping @Sendable (BridgeEvent) async -> Void) { self.handler = handler }
+    func start(preferredPort: UInt16?) async throws -> UInt16 { preferredPort ?? port }
+    func resolve(_ id: UUID, with decision: HookDecision) -> Bool {
+        guard resolutions[id] == nil else { return false }
+        resolutions[id] = decision
+        return true
+    }
+    func flushAll() { flushed = true }
+    func emit(_ event: BridgeEvent) async { await handler?(event) }
+}
+
+@MainActor
+final class FakeNotifier: AgentNotifying {
+    var onAction: (@MainActor (UUID, NotificationAction) -> Void)?
+    var prefersFloatingCards = true
+    var presented: [UUID] = []
+    var dismissed: [UUID] = []
+    var announcements: [String] = []
+
+    func prepare() {}
+    func present(_ request: ApprovalRequest) { presented.append(request.id) }
+    func dismiss(_ id: UUID) { dismissed.append(id) }
+    func announce(title: String, body: String) { announcements.append(title) }
+}
+
+actor FakeInstaller: HookInstalling {
+    private(set) var installed: (port: UInt16, token: String)?
+    func status(port: UInt16, token: String) -> HookInstallStatus {
+        guard let installed else { return .notInstalled }
+        return installed.port == port && installed.token == token ? .installed : .outdated
+    }
+    func install(port: UInt16, token: String) { installed = (port, token) }
+    func uninstall() { installed = nil }
+}

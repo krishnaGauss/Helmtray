@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Invisible buttons that carry the popover's global shortcuts:
-/// `⌘1` `⌘2` `⌘3` switch tabs, `⌘K` toggles search.
+/// `⌘1`–`⌘4` switch tabs, `⌘K` toggles search.
 struct KeyboardShortcutsView: View {
     @Environment(AppState.self) private var appState
 
@@ -23,7 +23,7 @@ struct KeyboardShortcutsView: View {
 }
 
 extension AppTab {
-    /// `1`, `2`, `3` — paired with ⌘.
+    /// `1`…`4` — paired with ⌘.
     var shortcutKey: KeyEquivalent {
         KeyEquivalent(Character(String(rawValue + 1)))
     }

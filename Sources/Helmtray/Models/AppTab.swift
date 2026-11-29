@@ -1,7 +1,8 @@
 import Foundation
 
-/// The three top-level sections of the popover, in display order.
+/// The top-level sections of the popover, in display order (`⌘1`–`⌘4`).
 enum AppTab: Int, CaseIterable, Identifiable, Sendable {
+    case inbox
     case servers
     case mcps
     case worktrees
@@ -10,6 +11,7 @@ enum AppTab: Int, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
+        case .inbox: "Inbox"
         case .servers: "Servers"
         case .mcps: "MCPs"
         case .worktrees: "Worktrees"
@@ -18,6 +20,7 @@ enum AppTab: Int, CaseIterable, Identifiable, Sendable {
 
     var systemImage: String {
         switch self {
+        case .inbox: "tray.full"
         case .servers: "server.rack"
         case .mcps: "cpu"
         case .worktrees: "arrow.triangle.branch"

@@ -17,6 +17,7 @@ final class AppState {
     private(set) var activeProjectRoot: String?
     private(set) var isPopoverVisible = false
 
+    let inbox: InboxViewModel
     let servers: ServersViewModel
     let mcps: MCPViewModel
     let worktrees: WorktreesViewModel
@@ -25,12 +26,15 @@ final class AppState {
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
 
+    /// - Parameter inbox: defaults to an offline Inbox (no bridge, no files touched); the app passes `.live()`.
     init(
+        inbox: InboxViewModel = InboxViewModel(bridge: nil, token: nil),
         servers: ServersViewModel = ServersViewModel(),
         mcps: MCPViewModel = MCPViewModel(),
         worktrees: WorktreesViewModel = WorktreesViewModel(),
         defaults: UserDefaults = .standard
     ) {
+        self.inbox = inbox
         self.servers = servers
         self.mcps = mcps
         self.worktrees = worktrees
@@ -40,6 +44,17 @@ final class AppState {
            FileManager.default.fileExists(atPath: saved) {
             activeProjectRoot = saved
             mcps.projectRoot = saved
+        }
+
+        inbox.onReceive = { [weak self] in
+            // Next time the popover opens, it opens on the Inbox (never yank a visible tab away).
+            guard let self, !self.isPopoverVisible else { return }
+            self.selectedTab = .inbox
+        }
+        inbox.onInspect = { [weak self] in
+            guard let self else { return }
+            self.selectedTab = .inbox
+            if !self.isPopoverVisible { MenuBarOpener.openPopover() }
         }
     }
 
@@ -52,6 +67,7 @@ final class AppState {
     /// Starts polling immediately, so data is ready before the popover is first opened.
     func start() {
         guard pollTask == nil else { return }
+        Task { await inbox.start() }
         pollTask = Task { [weak self] in
             var tick = 0
             while !Task.isCancelled {
@@ -140,6 +156,7 @@ final class AppState {
     /// Tab badge counts, scoped to the active project (search doesn't change them).
     func count(for tab: AppTab) -> Int {
         switch tab {
+        case .inbox: inbox.pendingCount
         case .servers: servers.filtered(query: "", projectRoot: activeProjectRoot).count
         case .mcps: mcps.totalCount
         case .worktrees: worktrees.count(in: activeProjectRoot)

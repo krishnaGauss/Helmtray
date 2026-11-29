@@ -27,6 +27,8 @@ struct PopoverRootView: View {
     @ViewBuilder
     private var content: some View {
         switch appState.selectedTab {
+        case .inbox:
+            InboxTabView()
         case .servers:
             ServersTabView()
         case .mcps:
