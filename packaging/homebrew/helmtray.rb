@@ -3,7 +3,7 @@
 
 cask "helmtray" do
   version "0.1.0"
-  sha256 "b3101d44a1893f5b92753300af7465bab64750cc88f95205b4ac1033520235b2"
+  sha256 "e9f36fc23eb2fabc9096422edd1217dd94b7d143be2ac7ef3b55a901f5fef602"
 
   url "https://github.com/krishnaGauss/Helmtray/releases/download/v#{version}/Helmtray-#{version}.dmg"
   name "Helmtray"
@@ -15,7 +15,7 @@ cask "helmtray" do
     strategy :github_latest
   end
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "Helmtray.app"
 
