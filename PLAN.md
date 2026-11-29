@@ -176,3 +176,62 @@ Verification
       project servers only probed on manual refresh, failure caching, stored metrics reused
 - [ ] Manual (user): MCPs tab shows the card with real tool counts; picker switches models; Trim Unused / Undo
 - [ ] Manual (user): `ps -A | grep <mcp-command>` shows no leftover probe processes after a refresh
+
+## Phase 7 — Agent Approval & Elicitation Inbox, Risk Classifier & Notifications
+Files
+- [x] `Models/ApprovalRequest.swift` — id, kind (permission / skillShell / elicitation), sourceAgent, sessionID, cwd,
+      repoName, branch, toolName, payload (command / diff / file / json / elicitation), risk, createdAt, status;
+      `ToolInvocation`, `HookDecision`
+- [x] `Models/RiskAssessment.swift` — `RiskLevel` (.low / .medium / .high, ordered), `RiskAssessment(level, reasons)`
+      (top-level reasons only), `RiskRuleSet` (safe prefixes, extra protected paths)
+- [x] `Models/DiffPreview.swift` — unified diff lines with old/new line numbers, +/− counts, new-file flag
+- [x] `Models/ElicitationSchema.swift` — typed string / number / integer / boolean / enum (`enum`+`enumNames`, `oneOf`)
+      fields, required, defaults, validation; URL mode with highlighted host
+- [x] `Services/ShellCommandTokenizer.swift` — pure quote/escape-aware splitter on `;` `&&` `||` `|` `&` newlines;
+      recursive `$(…)`, backticks, `<(…)`, `sh -c '…'`; heredoc bodies and comments skipped; env/wrapper stripping
+      (`sudo`, `env`, `command`, `xargs`, …); `-rf` → `-r`,`-f`; path args + redirects; `~`/`$HOME`/relative resolution
+- [x] `Services/RiskClassifierService.swift` — protocol + deterministic 3-tier matrix (secrets, destructive ops,
+      remote code / exfiltration, system & scope escape, inline interpreters, skill shell → high; side effects,
+      sensitive repo config, MCP mutating tools, elicitations → medium; read-only / test / in-repo edits → low)
+- [x] `Services/RiskRuleStore.swift` — `~/Library/Application Support/Helmtray/risk-rules.json`, mtime-cached,
+      self-documenting template created on first "Open risk-rules.json", never overwrites user edits
+- [x] `Services/DiffBuilderService.swift` — prefix/suffix trim + LCS (replace fallback for huge inputs), 3-line
+      context hunks; `Edit` numbered from the snippet's real line, `Write` diffed against the file on disk (≤ 512 KB)
+- [x] `Services/HookPayloadCodec.swift` — PermissionRequest / PreSkillShellCommand / Elicitation / Notification /
+      Stop / StopFailure / SessionEnd decoding; exact allow / deny / block / accept / decline / cancel / `{}` outputs
+- [x] `Services/ApprovalRequestFactory.swift` — repo (`RepoLocator`) + branch (`.git/HEAD`, no `git` process), risk, diff
+- [x] `Services/HookBridgeServer.swift` — actor + `NWListener` on `127.0.0.1` only, ports 47821…47830 (last port
+      persisted), 32-byte hex token in `bridge-token` (0600, constant-time compare, 401 on mismatch),
+      `GET /v1/health`, continuation-held blocking requests, `{}` on timeout / hang-up / SessionEnd / quit
+- [x] `Services/HookInstallerService.swift` — HTTP hooks for 6 events (`timeout` 240, SessionEnd 3) with the token
+      header; only Helmtray entries touched, `settings.json.helmtray.bak` before the first write, atomic, uninstall
+- [x] `Services/AgentNotificationService.swift` — `UNUserNotificationCenter` only behind the `.app` + bundle-id guard;
+      `HELMTRAY_APPROVAL` (Allow / Deny destructive / Inspect foreground) & `HELMTRAY_ELICITATION` (Respond);
+      delegate resolves the held hook straight from the banner; floating cards when unbundled or preferred
+- [x] `ViewModels/InboxViewModel.swift` — pending queue grouped by repo · branch, ↑/↓ selection, ⌘⏎ (High Risk needs
+      a second press within 4 s; a click allows), ⌘⌫ with optional reason, Terminal defer, elicitation submit /
+      decline / cancel / open-URL, history (20 kept, 10 shown), hook install state, 7 simulation scenarios
+- [x] `Views/Inbox/InboxTabView.swift`, `ApprovalCardView.swift`, `InlineDiffView.swift`, `ElicitationFormView.swift`,
+      `FloatingAlertPanel.swift` (non-activating `NSPanel`, top-right, ≤ 3 stacked, Basso + flipped emphasis for High Risk)
+- [x] `Views/PopoverRootView.swift`, `Components/TabBarView.swift` — 4 tabs, ⌘1–⌘4, amber Inbox badge;
+      `App/HelmtrayApp.swift` — amber menu bar count badge, flush-on-quit (`applicationShouldTerminate` → `.terminateLater`)
+- [x] `Components/HeaderBarView.swift` — Install / Update / Uninstall hooks, Floating Quick-Approve Cards toggle
+      (default on), Open risk-rules.json
+- [x] `scripts/bundle-app.sh` — `swift build` → `build/Helmtray.app` (`LSUIElement`, `com.helmtray.app`, resource
+      bundle, ad-hoc signed)
+
+Verification
+- [x] `swift build` / `swift test` clean with `-warnings-as-errors` — 0 warnings, 192 tests
+- [x] `RiskClassifierTests` + `ShellCommandTokenizerTests` — quoted `rm -rf` not flagged, chained `rm -f -r` caught,
+      `$(cat .env.production)` caught, `../../.env` caught (Bash + Edit), `~/.zshrc` scope escape, `python3 -c`
+      escalation, safe-prefix downgrade + protected-path escalation, full high / medium / low matrices, < 1 ms
+- [x] `HookPayloadCodecTests` — all three blocking shapes (form + URL elicitation) and exact JSON outputs; factory
+      repo / branch / diff line numbers; `DiffBuilderTests` — hunks, separate hunks, new files, edit offsets
+- [x] `HookBridgeServerTests` (real localhost HTTP) — health, 401, 400, concurrent hold + exact Allow / Deny JSON,
+      immediate SessionEnd + session expiry, timeout and flush `{}`, elicitation / skill round-trips, port fallback, token file
+- [x] `HookInstallerTests` — lossless install → reinstall → uninstall round trip, `.helmtray.bak` = original bytes,
+      missing file, invalid JSON never overwritten; `RiskRuleStoreTests`; `InboxViewModelTests`
+- [x] `scripts/bundle-app.sh` executable; built `Helmtray.app` launched: `/v1/health` ok, 401 without token,
+      SessionEnd in ~2 ms, held request answered `{}` on quit; unbundled binary shows floating cards without crashing
+- [ ] Manual (user): Install hooks, start a new `claude` session, approve / deny from the Inbox, a banner and a floating card
+- [ ] Manual (user): Simulate every scenario; check ⌘⏎ double-press on High Risk and the menu bar badge

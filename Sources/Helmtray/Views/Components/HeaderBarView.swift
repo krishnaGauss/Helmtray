@@ -56,6 +56,10 @@ struct HeaderBarView: View {
         .help(appState.activeProjectRoot ?? "Showing every project")
     }
 
+    private var floatingCards: Binding<Bool> {
+        Binding(get: { appState.inbox.floatingCardsEnabled }, set: { appState.inbox.floatingCardsEnabled = $0 })
+    }
+
     private var projectSelection: Binding<String?> {
         Binding(get: { appState.activeProjectRoot }, set: { appState.selectProject($0) })
     }
@@ -101,7 +105,21 @@ struct HeaderBarView: View {
 
     private var settingsMenu: some View {
         Menu {
-            Text("⌘1–⌘3 switch tabs · ⌘K search")
+            Section("Agent Inbox") {
+                switch appState.inbox.hookStatus {
+                case .installed:
+                    Button("Uninstall Claude Code Hooks") { Task { await appState.inbox.uninstallHooks() } }
+                case .outdated:
+                    Button("Update Claude Code Hooks") { Task { await appState.inbox.installHooks() } }
+                default:
+                    Button("Install Claude Code Hooks") { Task { await appState.inbox.installHooks() } }
+                        .disabled(appState.inbox.bridgeState.port == nil)
+                }
+                Toggle("Floating Quick-Approve Cards", isOn: floatingCards)
+                Button("Open risk-rules.json") { Task { await appState.inbox.openRiskRules() } }
+            }
+            Divider()
+            Text("⌘1–⌘4 switch tabs · ⌘K search")
             Divider()
             Button("Quit Helmtray") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")

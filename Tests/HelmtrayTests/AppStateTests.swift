@@ -125,8 +125,8 @@ struct AppStateTests {
         #expect(PollingPolicy(slowRefreshEvery: 0).isSlowTick(3), "guards against zero")
     }
 
-    @Test("Tab shortcuts map to ⌘1–⌘3")
+    @Test("Tab shortcuts map to ⌘1–⌘4")
     func shortcuts() {
-        #expect(AppTab.allCases.map { String($0.shortcutKey.character) } == ["1", "2", "3"])
+        #expect(AppTab.allCases.map { String($0.shortcutKey.character) } == ["1", "2", "3", "4"])
     }
 }

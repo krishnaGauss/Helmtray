@@ -4,9 +4,10 @@ import Testing
 
 @Suite("App shell")
 struct AppShellTests {
-    @Test("Tabs are ordered Servers, MCPs, Worktrees")
+    @Test("Tabs are ordered Inbox, Servers, MCPs, Worktrees (⌘1–⌘4)")
     func tabOrder() {
-        #expect(AppTab.allCases == [.servers, .mcps, .worktrees])
+        #expect(AppTab.allCases == [.inbox, .servers, .mcps, .worktrees])
+        #expect(AppTab.allCases.map { String($0.shortcutKey.character) } == ["1", "2", "3", "4"])
     }
 
     @Test("Tab label includes count")
