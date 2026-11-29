@@ -49,7 +49,29 @@ listener is on `127.0.0.1`.
 
 ## Install
 
-You need macOS 14 Sonoma or newer and Swift 6, which comes with Xcode or the Command Line Tools:
+Helmtray needs macOS 14 Sonoma or newer and runs natively on Apple Silicon and Intel.
+
+### Homebrew
+
+```bash
+brew install --cask krishnaGauss/tap/helmtray
+```
+
+Upgrade with `brew upgrade --cask helmtray`; remove with `brew uninstall --cask helmtray` (add `--zap` to
+also delete Helmtray's settings).
+
+### Download
+
+Grab `Helmtray-<version>.dmg` from the [latest release](https://github.com/krishnaGauss/Helmtray/releases/latest),
+open it and drag **Helmtray** onto **Applications**.
+
+Helmtray isn't notarized by Apple yet, so the first launch of a downloaded copy is blocked. Open it
+once, then go to **System Settings → Privacy & Security** and click **Open Anyway** (or run
+`xattr -dr com.apple.quarantine /Applications/Helmtray.app`). The Homebrew cask does this for you.
+
+### Build from source
+
+You need Swift 6, which comes with Xcode or the Command Line Tools:
 
 ```bash
 xcode-select --install
@@ -320,6 +342,7 @@ swift build                 # debug build
 swift run Helmtray          # run without a bundle (floating cards instead of notifications)
 swift test                  # all tests (Swift Testing)
 scripts/bundle-app.sh       # build/Helmtray.app; `release dist` for an optimised dist/Helmtray.app
+scripts/make-dmg.sh 0.2.0   # universal (arm64 + x86_64) dist/Helmtray-0.2.0.dmg plus its .sha256
 scripts/render-assets.sh    # re-render the README images, banner and app icon from the real views
 ```
 
@@ -327,6 +350,11 @@ scripts/render-assets.sh    # re-render the README images, banner and app icon f
   - It builds with warnings as errors.
   - It runs the core tests and the Agent Inbox tests as separate steps.
   - It bundles and verifies `Helmtray.app`, then uploads it as an artifact.
+- **Releases** (`.github/workflows/release.yml`): push a tag such as `v0.2.0` and it runs the tests,
+  builds the universal `.dmg`, publishes a GitHub release and bumps the cask in
+  [krishnaGauss/homebrew-tap](https://github.com/krishnaGauss/homebrew-tap). The cask bump needs a
+  `HOMEBREW_TAP_TOKEN` secret (fine-grained token, Contents read & write on the tap). The cask's
+  source is `packaging/homebrew/helmtray.rb`.
 - **Tests** use Swift Testing and never touch your real configs. They cover:
   - the shell tokenizer and risk classifier, including every example above
   - the exact hook JSON in and out
