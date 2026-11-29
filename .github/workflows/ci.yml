@@ -13,6 +13,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Phase 7 suites: shell tokenizer, risk classifier, hook codec/bridge/installer, diff builder, Inbox.
+  INBOX_SUITES: "ShellCommandTokenizerTests|RiskClassifierTests|HookPayloadCodecTests|DiffBuilderTests|HookBridgeServerTests|HookInstallerTests|RiskRuleStoreTests|InboxViewModelTests"
+
 jobs:
   build-and-test:
     name: Build & test (macOS)
@@ -30,5 +34,27 @@ jobs:
       - name: Build
         run: swift build -Xswiftc -warnings-as-errors
 
-      - name: Test
-        run: swift test -Xswiftc -warnings-as-errors
+      - name: Build tests
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
+
+      - name: Core tests (servers, MCPs, worktrees, context budget)
+        run: swift test --skip-build --skip "$INBOX_SUITES"
+
+      - name: Agent Inbox tests (risk classifier, hook bridge, installer, Inbox)
+        run: swift test --skip-build --filter "$INBOX_SUITES"
+
+      - name: Bundle Helmtray.app
+        run: |
+          scripts/bundle-app.sh release dist
+          plutil -lint dist/Helmtray.app/Contents/Info.plist
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' dist/Helmtray.app/Contents/Info.plist)" = "com.helmtray.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' dist/Helmtray.app/Contents/Info.plist)" = "true"
+          test -f dist/Helmtray.app/Contents/Resources/AppIcon.icns
+          codesign --verify --deep dist/Helmtray.app
+
+      - name: Upload Helmtray.app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Helmtray.app
+          path: dist/Helmtray.app
+          retention-days: 14
