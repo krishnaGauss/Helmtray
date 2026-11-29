@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/krishnaGauss/Helmtray/actions/workflows/ci.yml"><img src="https://github.com/krishnaGauss/Helmtray/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/krishnaGauss/Helmtray/releases/latest"><img src="https://img.shields.io/github/v/release/krishnaGauss/Helmtray?color=0B2545" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-0B2545?logo=apple" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
   <img src="https://img.shields.io/badge/dependencies-0-2ea44f" alt="Zero dependencies">
@@ -21,6 +22,14 @@ in one place:
 
 It's pure Swift with no third-party dependencies, no account and no telemetry. The only network
 listener is on `127.0.0.1`.
+
+**Install with Homebrew:**
+
+```bash
+brew install --cask krishnaGauss/tap/helmtray
+```
+
+Or download the `.dmg` from the [latest release](https://github.com/krishnaGauss/Helmtray/releases/latest). See [Install](#install) for details.
 
 ---
 
