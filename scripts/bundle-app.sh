@@ -5,6 +5,10 @@
 # Usage: scripts/bundle-app.sh [debug|release] [output-dir]
 #   scripts/bundle-app.sh                 → .build/debug, ./build/Helmtray.app
 #   scripts/bundle-app.sh release dist    → .build/release, ./dist/Helmtray.app
+#
+# Environment:
+#   UNIVERSAL=1        build arm64 and x86_64 separately and lipo them into one binary
+#   HELMTRAY_VERSION   version for Info.plist (default: `git describe --tags`, minus a leading v)
 set -euo pipefail
 
 CONFIG="${1:-debug}"
@@ -14,13 +18,31 @@ case "$CONFIG" in debug|release) ;; *) echo "usage: $0 [debug|release] [output-d
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-echo "▸ swift build -c $CONFIG"
-swift build -c "$CONFIG"
-BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
-BINARY="$BIN_DIR/Helmtray"
+if [[ "${UNIVERSAL:-0}" == 1 ]]; then
+  BINARIES=()
+  for ARCH in arm64 x86_64; do
+    TRIPLE="$ARCH-apple-macosx14.0"
+    # One scratch dir per arch: two triples sharing .build/ confuse SwiftPM's build description.
+    SPM=(swift build -c "$CONFIG" --triple "$TRIPLE" --scratch-path "$ROOT/.build/$ARCH")
+    echo "▸ ${SPM[*]}"
+    "${SPM[@]}"
+    BIN_DIR="$("${SPM[@]}" --show-bin-path)"
+    [[ -x "$BIN_DIR/Helmtray" ]] || { echo "error: $BIN_DIR/Helmtray not found" >&2; exit 1; }
+    BINARIES+=("$BIN_DIR/Helmtray")
+  done
+  BINARY="$ROOT/.build/Helmtray-universal"
+  lipo -create "${BINARIES[@]}" -output "$BINARY"
+  # BIN_DIR stays at the last arch: the resource bundle is the same for both.
+else
+  echo "▸ swift build -c $CONFIG"
+  swift build -c "$CONFIG"
+  BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
+  BINARY="$BIN_DIR/Helmtray"
+fi
 [[ -x "$BINARY" ]] || { echo "error: $BINARY not found" >&2; exit 1; }
 
-VERSION="$(git describe --tags --always 2>/dev/null || echo 0.0.0)"
+VERSION="${HELMTRAY_VERSION:-$(git describe --tags --always 2>/dev/null || echo 0.0.0)}"
+VERSION="${VERSION#v}"
 APP="$ROOT/$OUT_DIR/Helmtray.app"
 CONTENTS="$APP/Contents"
 
@@ -50,8 +72,8 @@ cat > "$CONTENTS/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Helmtray</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>${VERSION#v}</string>
-  <key>CFBundleVersion</key><string>${VERSION#v}</string>
+  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+  <key>CFBundleVersion</key><string>${VERSION}</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
