@@ -109,3 +109,73 @@ extension DevServer {
         )
     }
 }
+
+// MARK: - Context budget fakes
+
+/// Answers probes from a table keyed by stdio command (or URL), recording each probe.
+final class FakeProber: MCPTokenProbing {
+    private let table: [String: MCPToolsListing]
+    private let recorded = OSAllocatedUnfairLock(initialState: [String]())
+
+    init(_ table: [String: MCPToolsListing] = [:]) {
+        self.table = table
+    }
+
+    var probedKeys: [String] { recorded.withLock { $0 } }
+
+    func probe(_ target: MCPProbeTarget) async -> MCPProbeMetric {
+        let key: String = switch target.endpoint {
+        case let .stdio(command, _, _, _): command
+        case let .http(url, _): url.absoluteString
+        case let .unsupported(reason): reason
+        }
+        recorded.withLock { $0.append(key) }
+        guard let listing = table[key] else { return .failure(configHash: target.configHash, error: "Unreachable") }
+        return .success(configHash: target.configHash, toolCount: listing.toolCount,
+                        estimatedTokens: listing.estimatedTokens)
+    }
+}
+
+struct FakeDetector: LocalLLMDetecting {
+    var models: [AIModelProfile] = []
+    func detectLoadedModels() async -> [AIModelProfile] { models }
+}
+
+struct FakeCatalog: ModelCataloging {
+    var models: [AIModelProfile] = [
+        AIModelProfile(id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", shortName: "Sonnet 5.5",
+                       provider: .anthropic, contextWindow: 1_000_000),
+        AIModelProfile(id: "claude-sonnet-4-6-200k", name: "Claude Sonnet 4.6 (200K)", provider: .anthropic,
+                       contextWindow: 200_000),
+    ]
+    func cloudModels() -> [AIModelProfile] { models }
+}
+
+actor FakeBudgetStore: MCPBudgetStoring {
+    private(set) var metrics: [String: MCPProbeMetric] = [:]
+    private(set) var selected: [String: String] = [:]
+
+    init(metrics: [String: MCPProbeMetric] = [:]) {
+        self.metrics = metrics
+    }
+
+    func probeMetrics() async throws -> [String: MCPProbeMetric] { metrics }
+    func storeProbeMetric(_ metric: MCPProbeMetric) async throws { metrics[metric.configHash] = metric }
+    func selectedModelID(projectKey: String) async throws -> String? { selected[projectKey] }
+    func setSelectedModelID(_ modelID: String?, projectKey: String) async throws { selected[projectKey] = modelID }
+}
+
+extension MCPViewModel {
+    /// A view model wired entirely to fakes: never touches the real vault, network or processes.
+    static func testing(
+        service: any MCPConfigServicing,
+        prober: FakeProber = FakeProber(),
+        detector: FakeDetector = FakeDetector(),
+        catalog: FakeCatalog = FakeCatalog(),
+        store: FakeBudgetStore = FakeBudgetStore(),
+        bannerDuration: Duration = .seconds(4)
+    ) -> MCPViewModel {
+        MCPViewModel(service: service, prober: prober, detector: detector, catalog: catalog,
+                     budgetStore: store, bannerDuration: bannerDuration)
+    }
+}

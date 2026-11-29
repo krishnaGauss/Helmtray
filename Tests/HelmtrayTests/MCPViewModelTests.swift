@@ -14,8 +14,12 @@ final class FakeMCPService: MCPConfigServicing {
 
     private let state: OSAllocatedUnfairLock<State>
 
-    init(enabled: [String: Bool], failing: Set<String> = []) {
+    private let clients: [String: MCPClient]
+
+    /// - Parameter clients: entry id → client, for ids not under `cursor/`.
+    init(enabled: [String: Bool], failing: Set<String> = [], clients: [String: MCPClient] = [:]) {
         state = OSAllocatedUnfairLock(initialState: State(enabled: enabled, failing: failing))
+        self.clients = clients
     }
 
     var calls: [String] { state.withLock { $0.calls } }
@@ -24,10 +28,14 @@ final class FakeMCPService: MCPConfigServicing {
         let enabled = state.withLock { $0.enabled }
         let entries = enabled.keys.sorted().map { id in
             let name = String(id.split(separator: "/").last!)
-            return MCPServerEntry(name: name, client: .cursor, transport: .stdio, summary: name,
-                                  rawConfig: Data("{}".utf8), isEnabled: enabled[id]!)
+            // The stdio command is the server name, so the fake prober can look it up.
+            return MCPServerEntry(name: name, client: clients[id] ?? .cursor, transport: .stdio, summary: name,
+                                  rawConfig: Data(#"{"command":"\#(name)"}"#.utf8), isEnabled: enabled[id]!)
         }
-        return [MCPClientSnapshot(client: .cursor, configPath: "/tmp/mcp.json", servers: entries)]
+        let byClient = Dictionary(grouping: entries, by: \.client)
+        return byClient.keys.sorted { $0.id < $1.id }.map { client in
+            MCPClientSnapshot(client: client, configPath: "/tmp/\(client.id).json", servers: byClient[client]!)
+        }
     }
 
     func setEnabled(_ enabled: Bool, name: String, client: MCPClient) async throws -> URL? {
@@ -53,7 +61,7 @@ struct MCPViewModelTests {
             enabled: ["cursor/figma": true, "cursor/github": false, "cursor/linear": true],
             failing: failing
         )
-        let viewModel = MCPViewModel(service: service, bannerDuration: .milliseconds(50))
+        let viewModel = MCPViewModel.testing(service: service, bannerDuration: .milliseconds(50))
         await viewModel.refresh()
         return (viewModel, service)
     }

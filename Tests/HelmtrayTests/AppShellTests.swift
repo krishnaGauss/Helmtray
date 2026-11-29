@@ -18,7 +18,8 @@ struct AppShellTests {
     @Test("Counts default to zero")
     @MainActor
     func defaultCounts() {
-        let state = AppState(defaults: UserDefaults(suiteName: "helmtray-shell-\(UUID().uuidString)")!)
+        let state = AppState(mcps: .testing(service: FakeMCPService(enabled: [:])),
+                             defaults: UserDefaults(suiteName: "helmtray-shell-\(UUID().uuidString)")!)
         for tab in AppTab.allCases {
             #expect(state.count(for: tab) == 0)
         }
@@ -27,7 +28,8 @@ struct AppShellTests {
     @Test("Closing search clears the query")
     @MainActor
     func toggleSearchClears() {
-        let state = AppState(defaults: UserDefaults(suiteName: "helmtray-shell-\(UUID().uuidString)")!)
+        let state = AppState(mcps: .testing(service: FakeMCPService(enabled: [:])),
+                             defaults: UserDefaults(suiteName: "helmtray-shell-\(UUID().uuidString)")!)
         state.toggleSearch()
         state.searchText = "vite"
         #expect(state.isSearchActive)
@@ -39,7 +41,8 @@ struct AppShellTests {
     @Test("Project title falls back to All Projects")
     @MainActor
     func projectTitle() {
-        let state = AppState(defaults: UserDefaults(suiteName: "helmtray-shell-\(UUID().uuidString)")!)
+        let state = AppState(mcps: .testing(service: FakeMCPService(enabled: [:])),
+                             defaults: UserDefaults(suiteName: "helmtray-shell-\(UUID().uuidString)")!)
         #expect(state.activeProjectTitle == "All Projects")
         state.selectProject("/Users/dev/Code/helmtray")
         #expect(state.activeProjectTitle == "helmtray")

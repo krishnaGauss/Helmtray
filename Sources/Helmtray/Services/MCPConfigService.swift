@@ -29,7 +29,7 @@ actor MCPConfigService: MCPConfigServicing {
     private var backedUpPaths: Set<String> = []
     private let maxAttempts = 3
 
-    init(home: URL = FileManager.default.homeDirectoryForCurrentUser, vault: MCPVaultStore = MCPVaultStore()) {
+    init(home: URL = FileManager.default.homeDirectoryForCurrentUser, vault: MCPVaultStore = .shared) {
         self.home = home
         self.vault = vault
     }
