@@ -25,6 +25,7 @@ struct MCPsTabView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                ContextBudgetCardView(viewModel: viewModel)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         clientBadges
@@ -33,6 +34,8 @@ struct MCPsTabView: View {
                     }
                     .padding(.vertical, 6)
                 }
+                Divider()
+                MCPSavingsFooterView(viewModel: viewModel)
             }
         }
         .animation(.easeInOut(duration: 0.2), value: viewModel.banner)
@@ -125,6 +128,8 @@ struct MCPsTabView: View {
             ForEach(snapshot.servers) { entry in
                 MCPRowView(
                     entry: entry,
+                    metric: viewModel.metric(for: entry),
+                    isProbing: viewModel.isProbing(entry),
                     isPending: viewModel.isPending(entry),
                     clusters: viewModel.clusters,
                     onToggle: { isOn in Task { await viewModel.setEnabled(isOn, entry: entry) } },
@@ -160,5 +165,56 @@ private struct ClientBadge: View {
         }
         .buttonStyle(.plain)
         .help(snapshot.errorMessage ?? snapshot.configPath)
+    }
+}
+
+/// MCPs tab footer: live savings readout and Trim Unused / Undo Trim.
+private struct MCPSavingsFooterView: View {
+    let viewModel: MCPViewModel
+
+    var body: some View {
+        let budget = viewModel.budget
+        HStack(spacing: 6) {
+            if budget.savedTokens > 0 {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                Text("Saved \(ContextBudgetSnapshot.formatTokens(budget.savedTokens)) · \(clientsLabel)")
+                    .lineLimit(1)
+            } else if viewModel.syncedClientCount > 0 {
+                Text("Servers off · not measured yet")
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            } else {
+                Text("All servers on")
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if viewModel.canUndoTrim {
+                Button("Undo Trim") { Task { await viewModel.undoTrim() } }
+                    .help("Switch the servers Trim Unused turned off back on")
+            } else {
+                Button("Trim Unused") { Task { await viewModel.trimUnused() } }
+                    .disabled(!viewModel.canTrim)
+                    .help(trimHelp)
+            }
+        }
+        .font(.system(size: 11).monospacedDigit())
+        .foregroundStyle(.secondary)
+        .controlSize(.small)
+        .buttonStyle(.bordered)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+    }
+
+    private var clientsLabel: String {
+        let count = viewModel.syncedClientCount
+        return "\(count) client\(count == 1 ? "" : "s") synced"
+    }
+
+    private var trimHelp: String {
+        let count = viewModel.trimPlan.count
+        guard count > 0 else { return "Load is under the guardrail; nothing to trim" }
+        return "Switch off the \(count) heaviest server\(count == 1 ? "" : "s") to get back under the guardrail (undo with one click)"
     }
 }

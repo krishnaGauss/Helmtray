@@ -62,6 +62,30 @@ struct MCPVaultStoreTests {
         }
         #expect(try home.read(.cursor) == before)
     }
+
+    @Test("Probe metrics and per-project model choices persist next to disabled servers")
+    func budgetPersistence() async throws {
+        let home = try TempHome()
+        defer { home.remove() }
+        let probedAt = Date(timeIntervalSince1970: 1_790_000_000)
+        let ok = MCPProbeMetric.success(configHash: "abc", toolCount: 20, estimatedTokens: 7_100, at: probedAt)
+        let failed = MCPProbeMetric.failure(configHash: "def", error: "Needs sign-in", at: probedAt)
+
+        let first = MCPVaultStore(fileURL: home.vaultURL)
+        try await first.store(Data(#"{"command":"a"}"#.utf8), name: "a", clientID: "cursor")
+        try await first.storeProbeMetric(ok)
+        try await first.storeProbeMetric(failed)
+        try await first.setSelectedModelID("claude-opus-5-5", projectKey: MCPVaultStore.globalProjectKey)
+        try await first.setSelectedModelID("custom:128000", projectKey: "/code/shop")
+
+        let second = MCPVaultStore(fileURL: home.vaultURL)
+        #expect(try await second.probeMetrics() == ["abc": ok, "def": failed])
+        #expect(try await second.selectedModelID(projectKey: "*") == "claude-opus-5-5")
+        #expect(try await second.selectedModelID(projectKey: "/code/shop") == "custom:128000")
+        #expect(try await second.selectedModelID(projectKey: "/code/other") == nil)
+        #expect(try await second.config(name: "a", clientID: "cursor") != nil)
+        #expect(try home.permissions(of: home.vaultURL) == 0o600)
+    }
 }
 
 @Suite("MCP entry parsing")

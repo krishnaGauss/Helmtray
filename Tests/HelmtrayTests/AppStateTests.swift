@@ -21,7 +21,7 @@ struct AppStateTests {
         let control = FakeProcessControl()
         let servers = ServersViewModel(scanner: FakeScanner([shopWeb, shopAPI, blog, postgres]),
                                        control: control, system: FakeSystemActions())
-        let mcps = MCPViewModel(service: FakeMCPService(enabled: ["cursor/a": true, "cursor/b": false]))
+        let mcps = MCPViewModel.testing(service: FakeMCPService(enabled: ["cursor/a": true, "cursor/b": false]))
         let git = FakeGitService([
             "/code/shop": [worktree("/code/shop", main: true), worktree("/code/shop-api")],
             "/code/blog": [worktree("/code/blog", repo: "/code/blog", main: true)],

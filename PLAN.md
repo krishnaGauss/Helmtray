@@ -131,3 +131,48 @@ Verification
       search within a project, persistence/restore, visibility-driven intervals, polling cadence
 - [ ] Manual (user): shortcuts work while popover is key; search filters rows live
 - [ ] Manual (user): Activity Monitor shows ~0% CPU with popover closed
+
+## Phase 6 — Live MCP Token-Cost Meter, Model Picker & Local LLM Context Detection
+Files
+- [x] `Package.swift` — `.process("Resources")` on the `Helmtray` target
+- [x] `Resources/models.json` — Anthropic / OpenAI / Google presets (13 models; no prices shipped)
+- [x] `Models/AIModelProfile.swift` — id, name, shortName, provider, contextWindow, optional inputPricePerMillion;
+      `custom:<tokens>` profiles; `4K` / `128K` / `1.05M` formatting
+- [x] `Models/MCPProbeMetric.swift` — toolCount, estimatedTokens, configHash, probedAt, probeError (vault JSON)
+- [x] `Models/ContextBudgetSnapshot.swift` — totals, ceilings, fillRatio, windowPercent, severity, warningLabel
+- [x] `Models/MCPProbeTarget.swift` — stdio / http / unsupported endpoint from raw config; SHA-256 of
+      `command` + `args` + `url` so a server shared by several clients is probed and counted once
+- [x] `Services/ModelCatalogService.swift` — bundled catalog + `~/Library/Application Support/Helmtray/models.json`
+      override merged by id; safe bundle lookup (no `Bundle.module` trap) with a Sonnet 5.5 fallback
+- [x] `Services/LocalLLMDetectorService.swift` — Ollama `/api/ps`, LM Studio `/api/v0/models`
+      (`loaded_context_length` over `max_context_length`), llama.cpp `/props`; concurrent, 800 ms, silent on failure
+- [x] `Services/MCPTokenProbeService.swift` — protocol + impl, 6 s hard timeout, error → `Unavailable` metric
+- [x] `Services/StdioMCPProbe.swift` — `posix_spawn` in its own process group, env merged over an extended
+      `PATH`, newline JSON-RPC `initialize` → `notifications/initialized` → paginated `tools/list`,
+      then SIGTERM → SIGKILL to the whole group and reap (no orphans, no SIGPIPE)
+- [x] `Services/HTTPMCPProbe.swift` — stateless `2026-07-28` POST first; on 4xx/JSON-RPC rejection falls back to
+      the `2025-11-25` session handshake (`Mcp-Session-Id`, best-effort `DELETE`); JSON and SSE bodies; 401/403 → needs sign-in
+- [x] `Services/MCPJSONRPC.swift` — pure builders, response matching, SSE framing, `max(1, bytes / 4)` estimate
+- [x] `Services/ContextBudgetCalculator.swift` — `min(10% window, 25K)` + 40-tool dual guardrail, severity,
+      warning pill, heaviest-first trim plan
+- [x] `Services/MCPVaultStore.swift` — `probeMetrics` + `selectedModels` (per project, `*` = All Projects);
+      single shared instance (`MCPVaultStore.shared`) so writers never clobber each other
+- [x] `ViewModels/MCPViewModel.swift` (+ `MCPViewModel+Budget.swift`) — probe queue (max 2 concurrent, off main),
+      model picker state, budget scoped to the client filter, heaviest-first sorting, Trim Unused / Undo Trim
+- [x] `Views/MCPs/ContextBudgetCardView.swift` — label, model pill menu (+ local + Custom…), warning pill,
+      refresh, bold stats, severity bar, math tooltip
+- [x] `Views/MCPs/MCPsTabView.swift` — budget card, heaviest-first rows, savings footer + Trim Unused
+- [x] `Views/MCPs/MCPRowView.swift` — `N tools · ~X.Xk tok` (· Off) subtitle, probing spinner, dimmed Off rows
+
+Verification
+- [x] `swift build` / `swift test` clean — 0 warnings, 143 tests
+- [x] `ContextBudgetCalculatorTests` — 32K / 200K / 1M windows, 25K cap, 40-tool ceiling, pills, trim plan
+- [x] `LocalLLMDetectorTests` — Ollama (default 4096), LM Studio (`loaded_context_length` wins, unloaded and
+      embedding models skipped), llama.cpp, garbage ignored; `ModelCatalogTests` — bundle, override, fallback
+- [x] `MCPTokenProbeTests` — plain JSON + SSE `data:` frames, id matching, errors, estimate math, config hash
+- [x] Live probes: real stdio server (pagination, SIGTERM-ignoring server SIGKILLed, silent server timed out —
+      leader and grandchild verified gone), real HTTP server (stateless, session fallback over SSE, 401, unreachable)
+- [x] `MCPBudgetViewModelTests` — dedupe across clients, ordering, Trim/Undo, per-project model persistence,
+      project servers only probed on manual refresh, failure caching, stored metrics reused
+- [ ] Manual (user): MCPs tab shows the card with real tool counts; picker switches models; Trim Unused / Undo
+- [ ] Manual (user): `ps -A | grep <mcp-command>` shows no leftover probe processes after a refresh

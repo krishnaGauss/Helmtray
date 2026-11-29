@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// One MCP server: name, command/URL summary, transport badge and an enable switch.
-/// Right-click to manage cluster membership.
+/// One MCP server: name, measured footprint (`20 tools · ~7.1k tok`), transport badge and an enable switch.
+/// Disabled servers stay in place, dimmed. Right-click to manage cluster membership.
 struct MCPRowView: View {
     let entry: MCPServerEntry
+    let metric: MCPProbeMetric?
+    let isProbing: Bool
     let isPending: Bool
     let clusters: [MCPCluster]
     let onToggle: @Sendable (Bool) -> Void
@@ -19,14 +21,23 @@ struct MCPRowView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(entry.isEnabled ? .primary : .secondary)
                     .lineLimit(1)
-                Text(entry.summary.isEmpty ? "—" : entry.summary)
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                HStack(spacing: 4) {
+                    if isProbing {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .scaleEffect(0.6)
+                            .frame(width: 10, height: 10)
+                    }
+                    Text(subtitle)
+                        .font(.system(size: 10, design: .monospaced).monospacedDigit())
+                        .foregroundStyle(metric?.isAvailable == false ? AnyShapeStyle(Color.orange.opacity(0.85)) : AnyShapeStyle(.secondary))
+                        .lineLimit(1)
+                }
             }
+            .opacity(entry.isEnabled ? 1 : 0.55)
             Spacer(minLength: 4)
             TransportBadge(transport: entry.transport)
+                .opacity(entry.isEnabled ? 1 : 0.55)
             toggle
         }
         .padding(.horizontal, 12)
@@ -40,8 +51,34 @@ struct MCPRowView: View {
         .onHover { hovering in
             withAnimation(.easeOut(duration: 0.12)) { isHovering = hovering }
         }
-        .help(entry.summary)
+        .help(tooltip)
         .contextMenu { clusterMenu }
+    }
+
+    /// `20 tools · ~7.1k tok`, `Probing…`, `Not probed` or `Unavailable`, plus ` · Off` when disabled.
+    private var subtitle: String {
+        let base: String
+        if let metric, metric.isAvailable {
+            base = "\(metric.toolCount) tool\(metric.toolCount == 1 ? "" : "s") · \(ContextBudgetSnapshot.formatTokens(metric.estimatedTokens))"
+        } else if isProbing {
+            base = "Probing…"
+        } else if metric != nil {
+            base = "Unavailable"
+        } else {
+            base = "Not probed"
+        }
+        return entry.isEnabled ? base : "\(base) · Off"
+    }
+
+    private var tooltip: String {
+        var lines = [entry.summary.isEmpty ? entry.name : entry.summary]
+        if let metric {
+            if let error = metric.probeError { lines.append("Unavailable: \(error)") }
+            lines.append("Measured \(metric.probedAt.formatted(.relative(presentation: .named)))")
+        } else if entry.client.isProject {
+            lines.append("Project servers are measured only when you press refresh in the Context Budget card")
+        }
+        return lines.joined(separator: "\n")
     }
 
     @ViewBuilder

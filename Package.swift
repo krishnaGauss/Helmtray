@@ -10,7 +10,8 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Helmtray",
-            path: "Sources/Helmtray"
+            path: "Sources/Helmtray",
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "HelmtrayTests",
